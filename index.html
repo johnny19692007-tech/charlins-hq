@@ -78,6 +78,7 @@ header.top{padding-top:env(safe-area-inset-top)}
 .alert{display:flex;gap:12px;align-items:center;background:#fdeee8;border:1px solid #f1c4b3;color:#7a2a12;border-radius:16px;padding:14px 16px;margin:0 0 16px;text-decoration:none}.alert b{display:block;font-size:16px}.alert span{font-size:14px}.alert svg{width:24px;height:24px;flex:none;color:var(--ember,#e2572b)}.alert .go{margin-left:auto;font-weight:700;white-space:nowrap}
 .sheetbg{position:fixed;inset:0;z-index:30;background:rgba(28,20,17,.45);display:flex;align-items:flex-end;justify-content:center}.sheetbg[hidden]{display:none}.sheet{background:var(--card);color:var(--ink);width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.25)}.sheet h3{margin:0 0 4px}.sheet p{margin:0 0 14px;color:var(--mut)}.sheet label{display:block;font-weight:700}.sheet input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;font:16px 'DM Sans',sans-serif;min-height:48px;margin:6px 0 16px;background:var(--bg);color:var(--ink)}.sheet .row{display:flex;gap:10px}
 @media(min-width:800px){.sheetbg{align-items:center}.sheet{border-radius:22px}}
+.morebtn{display:block;width:100%;margin:10px 0 0;border:1px dashed var(--line);background:none;border-radius:12px;min-height:46px;font:700 15px 'DM Sans',sans-serif;color:var(--act);cursor:pointer}.morebtn small{color:var(--mut);font-weight:500}
 </style>
 <header class="top">
   <div class="stripe"></div>
@@ -378,7 +379,7 @@ async function loadColl(k,force){
   if(r.status===401)throw err('bad_key');
   if(r.status===403||r.status===429)throw err(r.headers.get('x-ratelimit-remaining')==='0'?'rate_limited':'no_access');
   if(!r.ok)throw err('http_'+r.status);
-  const j=await r.json();let d={};try{d=JSON.parse(b64d(j.content||''))||{}}catch(e){d={}}
+  const j=await r.json();let raw=j.content||'';if(!raw&&j.size>0){const br=await ghFetch(`/repos/${GH.owner}/${GH.repo}/git/blobs/${j.sha}`);if(!br.ok)throw err('http_'+br.status);raw=(await br.json()).content||''}let d={};try{d=JSON.parse(b64d(raw))||{}}catch(e){d={}}
   const changed=store.sha[k]!==j.sha;store.files[k]=d;store.sha[k]=j.sha;store.etag[k]=r.headers.get('ETag');return changed;
 }
 function emit(k){(store.subs[k]||[]).forEach(f=>f())}
@@ -455,6 +456,10 @@ function stats(){
 }
 const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
 
+const LIM={};const STEP=40;
+const cap=(a,k)=>a.slice(0,LIM[k]||STEP);
+const more=(a,k)=>{const n=a.length-(LIM[k]||STEP);return n>0?`<button class="morebtn" type="button" data-more="${k}">Show ${Math.min(n,STEP)} more <small>(${n} hidden)</small></button>`:''};
+let rq=0;const sched=()=>{if(rq)return;rq=requestAnimationFrame(()=>{rq=0;render()})};
 function render(){
   const s=stats(), t0=today();
   {const late=S.orders.filter(o=>o.status==='Pending'&&o.date&&o.date<t0);const amt=late.reduce((a,o)=>a+total(o),0);
@@ -489,11 +494,11 @@ function render(){
   ol.sort((a,b)=>f==='up'?(a.date<b.date?-1:1):(a.date<b.date?1:-1));
   const pend=S.orders.filter(o=>o.status==='Pending');
   $('#ordSum').innerHTML=`<div><b>${esc(money(s.ordRev))}</b><small>Paid order revenue</small></div><div><b>${esc(money(pend.reduce((a,o)=>a+total(o),0)))}</b><small>Still owed (${pend.length} unpaid)</small></div><div><b>${s.repeat}</b><small>Repeat customers</small></div>`;
-  $('#ordList').innerHTML=ol.length?ol.map(o=>`<div class="it"><div class="d">${esc(dl(o.date))}<small>${esc(wd(o.date))}</small></div><div class="m"><b>${esc(o.customer)}</b><div>${esc(o.qty)} × ${esc(o.item)}${o.contact?' · '+esc(o.contact):''}${o.source?' · '+esc(o.source):''}</div>${o.notes?`<div>${esc(o.notes)}</div>`:''}</div><div class="r"><span class="amt">${esc(money(total(o)))}</span>${o.status==='Pending'?`<button class="qk" type="button" data-mk="orders:${esc(o.id)}:Paid">${CK}Mark paid</button>`:o.status==='Paid'?`<button class="qk g2" type="button" data-mk="orders:${esc(o.id)}:Delivered">${CK}Delivered</button>`:''}${sel('orders',o.id,o.status,['Pending','Paid','Delivered','Cancelled'])}<button class="x" type="button" data-del="orders:${esc(o.id)}">Delete</button></div></div>`).join(''):EMPTY(oq?'No orders match “'+$('#ordQ').value.trim()+'”.':f==='up'?'No open orders. Tap Add order when one comes in.':'No orders here yet.');
+  $('#ordList').innerHTML=ol.length?cap(ol,'ord').map(o=>`<div class="it"><div class="d">${esc(dl(o.date))}<small>${esc(wd(o.date))}</small></div><div class="m"><b>${esc(o.customer)}</b><div>${esc(o.qty)} × ${esc(o.item)}${o.contact?' · '+esc(o.contact):''}${o.source?' · '+esc(o.source):''}</div>${o.notes?`<div>${esc(o.notes)}</div>`:''}</div><div class="r"><span class="amt">${esc(money(total(o)))}</span>${o.status==='Pending'?`<button class="qk" type="button" data-mk="orders:${esc(o.id)}:Paid">${CK}Mark paid</button>`:o.status==='Paid'?`<button class="qk g2" type="button" data-mk="orders:${esc(o.id)}:Delivered">${CK}Delivered</button>`:''}${sel('orders',o.id,o.status,['Pending','Paid','Delivered','Cancelled'])}<button class="x" type="button" data-del="orders:${esc(o.id)}">Delete</button></div></div>`).join('')+more(ol,'ord'):EMPTY(oq?'No orders match “'+$('#ordQ').value.trim()+'”.':f==='up'?'No open orders. Tap Add order when one comes in.':'No orders here yet.');
 
   // events
   const ef=S.evF||'all';const ev=S.events.filter(e=>ef==='all'||(ef==='ehub')===(e.kind==='ehub'));const T0=today(),upE=ev.filter(e=>(e.date||'')>=T0).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.created||0)-(b.created||0)),past=ev.filter(e=>(e.date||'')<T0).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0));const evO=[...upE,...(past.length?[{_sep:1}]:[]),...past];
-  $('#evList').innerHTML=ev.length?evO.map(e=>e._sep?`<div class="sep">Past events</div>`:`<div class="it"><div class="d">${esc(dl(e.date))}<small>${esc(wd(e.date))}</small></div><div class="m"><b>${esc(e.name)}</b>${e.kind==='ehub'?' <span class="pill y">E-Hub</span>':e.kind==='meeting'?' <span class="pill">Meeting</span>':''}<div>${esc(e.location||'')}${num(e.fee)?' · fee '+esc(money(num(e.fee))):''}${num(e.revenue)?' · sold '+esc(money(num(e.revenue))):''}</div>${e.notes?`<div>${esc(e.notes)}</div>`:''}</div><div class="r">${sel('events',e.id,e.status,['Pitched','Confirmed','Done','Declined'])}<button class="x" type="button" data-del="events:${esc(e.id)}">Delete</button></div></div>`).join(''):EMPTY('No events yet. Add the Fretto pop-up, Boston Public Market dates and anything outreach books.');
+  $('#evList').innerHTML=ev.length?cap(evO,'ev').map(e=>e._sep?`<div class="sep">Past events</div>`:`<div class="it"><div class="d">${esc(dl(e.date))}<small>${esc(wd(e.date))}</small></div><div class="m"><b>${esc(e.name)}</b>${e.kind==='ehub'?' <span class="pill y">E-Hub</span>':e.kind==='meeting'?' <span class="pill">Meeting</span>':''}<div>${esc(e.location||'')}${num(e.fee)?' · fee '+esc(money(num(e.fee))):''}${num(e.revenue)?' · sold '+esc(money(num(e.revenue))):''}</div>${e.notes?`<div>${esc(e.notes)}</div>`:''}</div><div class="r">${sel('events',e.id,e.status,['Pitched','Confirmed','Done','Declined'])}<button class="x" type="button" data-del="events:${esc(e.id)}">Delete</button></div></div>`).join('')+more(evO,'ev'):EMPTY('No events yet. Add the Fretto pop-up, Boston Public Market dates and anything outreach books.');
 
   // expenses
   const funds=num(S.cfg.funds);
@@ -502,7 +507,7 @@ function render(){
   const ce=Object.entries(cats).sort((a,b)=>b[1]-a[1]), cmax=Math.max(1,...ce.map(c=>c[1]));
   $('#expCats').innerHTML=ce.length?ce.map(([c,v])=>`<div class="b"><span>${esc(c)}</span><span class="t"><i style="width:${(v/cmax*100).toFixed(1)}%"></i></span><span class="v">${esc(money(v))}</span></div>`).join(''):EMPTY('Categories fill in as you log receipts.');
   const eq=($('#expQ').value||'').trim().toLowerCase();const xl=S.expenses.filter(e=>!eq||[e.vendor,e.category,e.notes,String(num(e.amount))].join(' ').toLowerCase().includes(eq)).sort((a,b)=>a.date<b.date?1:-1);
-  $('#expList').innerHTML=xl.length?xl.map(e=>`<div class="it"><div class="d">${esc(dl(e.date))}<small>${esc(wd(e.date))}</small></div><div class="m"><b>${esc(e.vendor||e.category)}</b><div>${esc(e.category)}${e.notes?' · '+esc(e.notes):''}</div></div><div class="r"><span class="amt">${esc(money(num(e.amount)))}</span><button class="x" type="button" data-del="expenses:${esc(e.id)}">Delete</button></div></div>`).join(''):EMPTY(eq?'No expenses match “'+$('#expQ').value.trim()+'”.':'Log receipts as you go: chicken, kitchen hours, bags, fees.');
+  $('#expList').innerHTML=xl.length?cap(xl,'exp').map(e=>`<div class="it"><div class="d">${esc(dl(e.date))}<small>${esc(wd(e.date))}</small></div><div class="m"><b>${esc(e.vendor||e.category)}</b><div>${esc(e.category)}${e.notes?' · '+esc(e.notes):''}</div></div><div class="r"><span class="amt">${esc(money(num(e.amount)))}</span><button class="x" type="button" data-del="expenses:${esc(e.id)}">Delete</button></div></div>`).join('')+more(xl,'exp'):EMPTY(eq?'No expenses match “'+$('#expQ').value.trim()+'”.':'Log receipts as you go: chicken, kitchen hours, bags, fees.');
 
   renderEmails(s);
   renderDms();
@@ -516,7 +521,7 @@ function renderDms(){
   const ns=dmSent(),nr=dmRep();$('#dmN').textContent=(L.length?L.length+' to send · ':'')+(ns?ns+' sent · '+nr+' replied ('+pct(nr,ns)+')':'');
   $('#dmList').innerHTML=L.length?L.map(d=>{const u=IG(d.handle);return `<div class="dm"><div class="dmh">${u?`<a href="${esc(u)}">@${esc(d.handle)}</a>`:`<b>@${esc(d.handle)}</b>`}${d.category?`<span class="pill">${esc(d.category)}</span>`:''}<small>${d.date&&d.date<t0?'From '+esc(dl(d.date)):'Today'}</small></div>${d.name||d.why?`<div class="why">${esc([d.name,d.why].filter(Boolean).join(' · '))}</div>`:''}<div class="msg">${esc(d.message)}</div><div class="dmb"><button class="btn ghost" type="button" data-copy="${esc(d.id)}">${CP}<span>Copy message</span></button>${u?`<a class="btn ghost" href="${esc(u)}">Open profile</a>`:''}<button class="btn" type="button" data-sent="${esc(d.id)}">${CK}<span>Sent, remove</span></button><button class="x" type="button" data-skip="${esc(d.id)}">Skip</button></div></div>`}).join(''):EMPTY('No DMs waiting. 10 new Instagram accounts to message land here every morning.');
   const RP=S.dmlog.filter(d=>d.replied).sort((a,b)=>(b.repliedAt||'').localeCompare(a.repliedAt||''));
-  $('#dmRep').innerHTML=RP.length?`<h3 style="margin-top:18px">Replies <small>${RP.length}</small></h3>`+RP.map(d=>{const u=IG(d.handle);return `<div class="it"><div class="d">${esc(dl(d.repliedAt))}<small>${esc(wd(d.repliedAt))}</small></div><div class="m">${u?`<a class="lk" href="${esc(u)}">@${esc(d.handle)}</a>`:`<b>@${esc(d.handle)}</b>`}${d.reply?`<div>“${esc(d.reply)}”</div>`:''}</div><div class="r"><span class="pill e">Replied</span></div></div>`}).join(''):'';
+  $('#dmRep').innerHTML=RP.length?`<h3 style="margin-top:18px">Replies <small>${RP.length}</small></h3>`+cap(RP,'rep').map(d=>{const u=IG(d.handle);return `<div class="it"><div class="d">${esc(dl(d.repliedAt))}<small>${esc(wd(d.repliedAt))}</small></div><div class="m">${u?`<a class="lk" href="${esc(u)}">@${esc(d.handle)}</a>`:`<b>@${esc(d.handle)}</b>`}${d.reply?`<div>“${esc(d.reply)}”</div>`:''}</div><div class="r"><span class="pill e">Replied</span></div></div>`}).join('')+more(RP,'rep'):'';
 }
 async function doneDm(id,status){if(!db)return;const d=S.dms.find(x=>x.id===id);if(!d)return;
   const h=String(d.handle||'').toLowerCase();
@@ -535,19 +540,19 @@ function renderKitchen(){
   $('#econ').innerHTML=[[f(e.cpb),'Cost per bag'],[f(e.price),'Avg price per bag'],[e.margin==null?'—':f(e.margin),'Profit per bag'+(e.margin!=null&&e.price?' ('+Math.round(e.margin/e.price*100)+'%)':'')],[e.yld==null?'—':Math.round(e.yld*100)+'%','Yield (bags per raw lb)']].map(([a,b])=>`<div><b>${esc(a)}</b><small>${esc(b)}</small></div>`).join('');
   $('#econNote').textContent=e.tb?`${e.tb} bags from ${Math.round(e.tl*10)/10} lbs of raw chicken, ${money(Math.round(e.tc*100)/100)} in batch costs. Average price comes from paid frozen-bag orders. Cook-day costs are separate from the Expenses tab, so receipts aren't counted twice.`:'Log your first cook day after Jan 16 to see your real cost per bag.';
   const L=S.cooks.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  $('#cookList').innerHTML=L.length?L.map(c=>{const t=e.cost(c),pb=num(c.bags)?t/num(c.bags):null;return `<div class="it"><div class="d">${esc(dl(c.date))}<small>${esc(wd(c.date))}</small></div><div class="m"><b>${esc(num(c.bags))} bags from ${esc(num(c.lbs))} lbs</b><div>${esc(money(t))} total${num(c.hours)?' · '+esc(num(c.hours))+' kitchen hrs':''}${c.notes?' · '+esc(c.notes):''}</div></div><div class="r"><span class="amt">${pb==null?'—':esc(money(Math.round(pb*100)/100))}</span><small style="color:var(--mut);font-size:12px">per bag</small><button class="x" type="button" data-del="cooks:${esc(c.id)}">Delete</button></div></div>`}).join(''):EMPTY('No cook days yet. Log each batch: pounds in, costs, bags out.');
+  $('#cookList').innerHTML=L.length?cap(L,'cook').map(c=>{const t=e.cost(c),pb=num(c.bags)?t/num(c.bags):null;return `<div class="it"><div class="d">${esc(dl(c.date))}<small>${esc(wd(c.date))}</small></div><div class="m"><b>${esc(num(c.bags))} bags from ${esc(num(c.lbs))} lbs</b><div>${esc(money(t))} total${num(c.hours)?' · '+esc(num(c.hours))+' kitchen hrs':''}${c.notes?' · '+esc(c.notes):''}</div></div><div class="r"><span class="amt">${pb==null?'—':esc(money(Math.round(pb*100)/100))}</span><small style="color:var(--mut);font-size:12px">per bag</small><button class="x" type="button" data-del="cooks:${esc(c.id)}">Delete</button></div></div>`}).join('')+more(L,'cook'):EMPTY('No cook days yet. Log each batch: pounds in, costs, bags out.');
 }
 function renderTodos(){
   const t0=today(),T=S.todos.slice().sort((a,b)=>(a.done?1:0)-(b.done?1:0)||((a.due||'9')<(b.due||'9')?-1:(a.due||'9')>(b.due||'9')?1:(a.created||0)-(b.created||0)));
   const open=T.filter(x=>!x.done).length;$('#todoN').textContent=open?open+' open':'';
   const shown=T.filter(x=>!x.done).concat(T.filter(x=>x.done).slice(0,4));
-  $('#todoList').innerHTML=shown.length?shown.map(x=>`<div class="todo${x.done?' done':''}"><button class="tick" type="button" data-tick="${esc(x.id)}" aria-label="${x.done?'Mark not done':'Mark done'}">${x.done?CK:''}</button><span class="tt">${esc(x.title)}</span><span class="due${!x.done&&x.due&&x.due<t0?' late':''}">${x.due?esc(dl(x.due)):''}</span><button class="x" type="button" data-del="todos:${esc(x.id)}">Delete</button></div>`).join(''):'<div class="empty"><span>Nothing to do. Add the next thing that is blocking Charlin’s.</span></div>';
+  $('#todoList').innerHTML=shown.length?cap(shown,'todo').map(x=>`<div class="todo${x.done?' done':''}"><button class="tick" type="button" data-tick="${esc(x.id)}" aria-label="${x.done?'Mark not done':'Mark done'}">${x.done?CK:''}</button><span class="tt">${esc(x.title)}</span><span class="due${!x.done&&x.due&&x.due<t0?' late':''}">${x.due?esc(dl(x.due)):''}</span><button class="x" type="button" data-del="todos:${esc(x.id)}">Delete</button></div>`).join('')+more(shown,'todo'):'<div class="empty"><span>Nothing to do. Add the next thing that is blocking Charlin’s.</span></div>';
 }
 function renderCustomers(){
   const by={};S.orders.filter(o=>o.status!=='Cancelled').forEach(o=>{const k=String(o.customer||'').trim().toLowerCase();if(!k)return;const c=by[k]||(by[k]={name:String(o.customer).trim(),contact:'',n:0,spent:0,last:''});c.n++;if(counted(o))c.spent+=total(o);if(o.contact)c.contact=o.contact;if((o.date||'')>c.last)c.last=o.date||''});
   const C=Object.values(by).sort((a,b)=>b.spent-a.spent||b.n-a.n);
   $('#custN').textContent=C.length?C.length+' total · '+C.filter(c=>c.n>1).length+' repeat':'';
-  $('#custList').innerHTML=C.length?C.map(c=>`<div class="it"><div class="d">${esc(c.n)}×<small>${c.n>1?'repeat':'orders'}</small></div><div class="m"><b>${esc(c.name)}</b><div>${c.contact?esc(c.contact)+' · ':''}last order ${esc(dl(c.last))}</div></div><div class="r"><span class="amt">${esc(money(c.spent))}</span></div></div>`).join(''):EMPTY('Customers appear here as you log orders.');
+  $('#custList').innerHTML=C.length?cap(C,'cust').map(c=>`<div class="it"><div class="d">${esc(c.n)}×<small>${c.n>1?'repeat':'orders'}</small></div><div class="m"><b>${esc(c.name)}</b><div>${c.contact?esc(c.contact)+' · ':''}last order ${esc(dl(c.last))}</div></div><div class="r"><span class="amt">${esc(money(c.spent))}</span></div></div>`).join('')+more(C,'cust'):EMPTY('Customers appear here as you log orders.');
 }
 function sel(k,id,v,opts){return `<select class="st" aria-label="Status" data-st="${esc(k)}:${esc(id)}">${opts.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('')}</select>`}
 
@@ -556,7 +561,8 @@ function renderEmails(s){
   const last=th.reduce((m,t)=>Math.max(m,t.created||0),0);
   $('#gmailAt').textContent=th.length?th.length+' sent':'';
   $('#outSum').innerHTML=`<div><b>${s.sent}</b><small>Emails sent</small></div><div><b>${s.replied}</b><small>Replied (${pct(s.replied,s.sent)})</small></div><div><b>${s.booked}</b><small>Marked booked</small></div><div><b>${dmSent()}</b><small>Instagram DMs sent</small></div><div><b>${dmRep()}</b><small>DM replies (${pct(dmRep(),dmSent())})</small></div>`;
-  $('#outList').innerHTML=th.length?th.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0)).map(t=>{const l=S.leads[t.id]||{};return `<div class="it"><div class="d">${esc(dl(t.date))}<small>${t.replied?'<span class="pill e">Replied</span>':esc(t.kind==='followup'?'Follow-up':'Sent')}</small></div><div class="m"><b>${esc(t.org||t.to||'Recipient')}</b><div>${esc([t.category,t.to].filter(Boolean).join(' · '))}</div>${t.ask?`<div>${esc(t.ask)}</div>`:''}${t.replied&&t.reply?`<div class="rq">“${esc(t.reply)}”</div>`:''}</div><div class="r">${sel('leads',t.id,l.status||(t.replied?'Interested':'New'),['New','Interested','Booked','Not interested'])}</div></div>`}).join(''):EMPTY('Outreach emails show up here after the 10 AM send on weekdays.');
+  const thS=th.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0));
+  $('#outList').innerHTML=th.length?cap(thS,'mail').map(t=>{const l=S.leads[t.id]||{};return `<div class="it"><div class="d">${esc(dl(t.date))}<small>${t.replied?'<span class="pill e">Replied</span>':esc(t.kind==='followup'?'Follow-up':'Sent')}</small></div><div class="m"><b>${esc(t.org||t.to||'Recipient')}</b><div>${esc([t.category,t.to].filter(Boolean).join(' · '))}</div>${t.ask?`<div>${esc(t.ask)}</div>`:''}${t.replied&&t.reply?`<div class="rq">“${esc(t.reply)}”</div>`:''}</div><div class="r">${sel('leads',t.id,l.status||(t.replied?'Interested':'New'),['New','Interested','Booked','Not interested'])}</div></div>`}).join('')+more(thS,'mail'):EMPTY('Outreach emails show up here after the 10 AM send on weekdays.');
 }
 
 async function boot(){
@@ -566,9 +572,9 @@ async function boot(){
   const timer=setTimeout(()=>note('Can’t reach your data yet. Check your connection.'),12000);
   let first=0;
   const ok=()=>{S.syncAt=Date.now();updT();clearTimeout(timer);S.ready=true;if(!first++)note('')};
-  for(const k of ['orders','expenses','events','todos','cooks','dms','dmlog','emails'])db.collection(k).onSnapshot(sn=>{S[k]=sn.docs.map(d=>Object.assign({id:d.id},d.data()));render()});
-  db.collection('leads').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());S.leads=o;render()});
-  db.doc('config/main').onSnapshot(d=>{S.cfg=d.exists?d.data():{};render()});
+  for(const k of ['orders','expenses','events','todos','cooks','dms','dmlog','emails'])db.collection(k).onSnapshot(sn=>{S[k]=sn.docs.map(d=>Object.assign({id:d.id},d.data()));sched()});
+  db.collection('leads').onSnapshot(sn=>{const o={};sn.docs.forEach(d=>o[d.id]=d.data());S.leads=o;sched()});
+  db.doc('config/main').onSnapshot(d=>{S.cfg=d.exists?d.data():{};sched()});
   const sync=async(force)=>{try{await refreshAll(force);ok()}catch(e){clearTimeout(timer);if(e.code==='bad_key'){try{localStorage.removeItem('hqKey')}catch(x){}$('#setup').hidden=false;$('#keyMsg').textContent='That key stopped working. Paste a new one.'}else note(e.code==='rate_limited'?'GitHub is busy. Trying again in a minute.':'Couldn’t sync just now ('+(e.code||'offline')+'). Showing the last copy.')}};
   await sync(true);
   setInterval(()=>{if(!document.hidden)sync(false)},60000);
@@ -607,6 +613,7 @@ document.addEventListener('change',async ev=>{const s=ev.target.closest('select[
   try{if(k==='leads')await db.collection('leads').doc(id).set({status:s.value,at:Date.now()});else{await db.collection(k).doc(id).update({status:s.value});afterStatus(k,id,s.value)}}
   catch(e){note('Couldn’t update ('+(e.code||'error')+').')}s.disabled=false});
 document.addEventListener('click',async ev=>{
+  const mb=ev.target.closest('[data-more]');if(mb){const k=mb.dataset.more;LIM[k]=(LIM[k]||STEP)+STEP;render();return}
   const d=ev.target.closest('[data-del]');
   if(d&&db){if(!d.classList.contains('arm')){d.classList.add('arm');d.textContent='Tap to confirm';setTimeout(()=>{d.classList.remove('arm');d.textContent='Delete'},3000);return}
     const [k,id]=d.dataset.del.split(':');try{await db.collection(k).doc(id).delete()}catch(e){note('Couldn’t delete.')}return}
@@ -665,7 +672,7 @@ $('#salesSheet').addEventListener('click',e=>{if(e.target.id==='salesSheet'){$('
 $('#salesForm').addEventListener('submit',async e=>{e.preventDefault();if(!salesFor)return;const b=e.target.querySelector('button[type=submit]');b.disabled=true;
   try{await db.collection('events').doc(salesFor).update({revenue:num(e.target.elements.revenue.value)});$('#salesSheet').hidden=true;salesFor=null}catch(x){note('Couldn’t save sales ('+(x.code||'error')+').')}b.disabled=false});
 window.addEventListener('hashchange',route);
-['#ordQ','#expQ'].forEach(q=>$(q).addEventListener('input',()=>render()));
+['#ordQ','#expQ'].forEach(q=>$(q).addEventListener('input',()=>{LIM.ord=LIM.exp=0;sched()}));
 {const tc=$('#todoCard');try{if(localStorage.getItem('todoOpen')==='0')tc.open=false}catch(e){}tc.addEventListener('toggle',()=>{try{localStorage.setItem('todoOpen',tc.open?'1':'0')}catch(e){}})}
 route();render();boot();
 }
