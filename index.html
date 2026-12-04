@@ -75,6 +75,9 @@ header.top{padding-top:env(safe-area-inset-top)}
 .upd{cursor:pointer}
 #setup{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:calc(24px + env(safe-area-inset-top)) 20px 40px}#setup[hidden]{display:none}#setup .in{max-width:520px;margin:0 auto}#setup img{width:88px;height:88px;border-radius:22px;display:block;margin:0 0 16px}#setup h2{font:600 30px/1.05 var(--disp);text-transform:uppercase;margin:0 0 8px}#setup ol{padding-left:20px;line-height:1.55}#setup li{margin:0 0 10px}#setup input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;font:16px 'DM Sans',sans-serif;min-height:48px;background:var(--card);color:var(--ink);margin:6px 0 12px}#setup .kmsg{min-height:22px;color:#c0392b;font-weight:700}#setup a{color:var(--act);font-weight:700}
 .rq{font-style:italic;color:var(--ink);margin-top:4px}
+.alert{display:flex;gap:12px;align-items:center;background:#fdeee8;border:1px solid #f1c4b3;color:#7a2a12;border-radius:16px;padding:14px 16px;margin:0 0 16px;text-decoration:none}.alert b{display:block;font-size:16px}.alert span{font-size:14px}.alert svg{width:24px;height:24px;flex:none;color:var(--ember,#e2572b)}.alert .go{margin-left:auto;font-weight:700;white-space:nowrap}
+.sheetbg{position:fixed;inset:0;z-index:30;background:rgba(28,20,17,.45);display:flex;align-items:flex-end;justify-content:center}.sheetbg[hidden]{display:none}.sheet{background:var(--card);color:var(--ink);width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.25)}.sheet h3{margin:0 0 4px}.sheet p{margin:0 0 14px;color:var(--mut)}.sheet label{display:block;font-weight:700}.sheet input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:12px;font:16px 'DM Sans',sans-serif;min-height:48px;margin:6px 0 16px;background:var(--bg);color:var(--ink)}.sheet .row{display:flex;gap:10px}
+@media(min-width:800px){.sheetbg{align-items:center}.sheet{border-radius:22px}}
 </style>
 <header class="top">
   <div class="stripe"></div>
@@ -117,6 +120,7 @@ header.top{padding-top:env(safe-area-inset-top)}
 <form id="keyForm"><label for="keyIn"><b>GitHub key</b></label><input id="keyIn" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…" required><div class="kmsg" id="keyMsg" role="status"></div><button class="btn" type="submit">Connect</button></form>
 <p style="color:var(--mut);font-size:14px;margin-top:18px">The key is saved only on this phone. Anyone with it can edit your Charlin's data, so don't share it.</p>
 </div></div>
+<div class="sheetbg" id="salesSheet" hidden><form class="sheet" id="salesForm" aria-labelledby="salesT"><h3 id="salesT">How did it go?</h3><p id="salesP"></p><label>Sales at the event ($)<input name="revenue" type="number" min="0" step="0.01" inputmode="decimal" required></label><div class="row"><button class="btn" type="submit">Save sales</button><button class="btn ghost" type="button" id="salesSkip">Later</button></div></form></div>
 <div class="fab" id="fab"><div class="fabm" id="fabMenu" role="menu" hidden>
 <button type="button" role="menuitem" data-quick="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg> Order</button>
 <button type="button" role="menuitem" data-quick="expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.6 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3"/></svg> Expense</button>
@@ -249,6 +253,7 @@ form.addtodo input{border:1px solid var(--line);border-radius:10px;padding:9px 1
 
 <section data-s="overview">
   <div class="ph"><h2>Overview</h2><p>Where Charlin's stands on the road to Round 3.</p></div>
+  <div id="alerts"></div>
   <div class="grid">
     <details class="card coll" id="todoCard" open><summary><h3>To do <small id="todoN"></small></h3><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="list" id="todoList"></div><form class="addtodo" id="todoForm"><input name="task" placeholder="Add a to-do" required autocomplete="off" aria-label="To-do"><input name="due" type="date" aria-label="Due date"><button class="btn" type="submit">Add</button></form></details>
     <div class="card"><h3>Pitch snapshot <small>for the judges</small></h3><dl class="snap" id="pitch"></dl><details class="more" id="pitchMore"><summary><span class="ml">More numbers</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><dl class="snap" id="pitch2"></dl></details><button class="btn" id="copyPitch" type="button">Copy numbers</button> <span class="mut" id="copied" style="margin-left:8px;font-size:14px;color:var(--mut)"></span></div>
@@ -452,6 +457,8 @@ const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
 
 function render(){
   const s=stats(), t0=today();
+  {const late=S.orders.filter(o=>o.status==='Pending'&&o.date&&o.date<t0);const amt=late.reduce((a,o)=>a+total(o),0);
+   $('#alerts').innerHTML=late.length?`<a class="alert" href="#orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg><div><b>${late.length} unpaid ${late.length===1?'order is':'orders are'} past due · ${esc(money(amt))}</b><span>${esc(late.slice(0,3).map(o=>o.customer).join(', '))}${late.length>3?' and more':''}</span></div><span class="go">View</span></a>`:''}
   const days=Math.round((pd(PITCH)-pd(t0))/864e5);
   $('#count').textContent=days>1?days+' days to Round 3':days===1?'Round 3 is tomorrow':days===0?'Pitch day':'Round 3 done';
   const k=[[money(s.rev),'Revenue','y'],[String(s.orders),s.orders===1?'Paid order':'Paid orders',''],[money(s.profit),'Profit after costs',s.profit<0?'neg':''],[String(s.sent),'Emailed · '+s.replied+' replied','']];
@@ -586,7 +593,7 @@ document.querySelectorAll('form.f[data-k]').forEach(f=>{
     for(const n of ['qty','price','fee','revenue','amount','lbs','chickenCost','otherCost','hours','kitchenCost','bags'])if(n in o)o[n]=num(o[n]);
     o.created=Date.now();
     const b=f.querySelector('button[type=submit]'),lbl=b.textContent;b.disabled=true;b.textContent='Saving…';
-    try{await db.collection(f.dataset.k).add(o);f.reset();if(f.elements.price)f.elements.price.dataset.auto='';const ph=f.querySelector('#priceHint');if(ph)ph.textContent='';if(dt)dt.value=today();f.closest('details').dataset.saved='1';f.closest('details').open=false}
+    try{const ref=await db.collection(f.dataset.k).add(o);afterAdd(f.dataset.k,ref.id,o);f.reset();if(f.elements.price)f.elements.price.dataset.auto='';const ph=f.querySelector('#priceHint');if(ph)ph.textContent='';if(dt)dt.value=today();f.closest('details').dataset.saved='1';f.closest('details').open=false}
     catch(e){note(e.code==='quota_exceeded'?'Storage is full. Delete old entries to add more.':'Couldn’t save ('+(e.code||'error')+'). Try again.')}
     b.disabled=false;b.textContent=lbl});
 });
@@ -597,13 +604,13 @@ $('#cfgForm').addEventListener('submit',async ev=>{ev.preventDefault();if(!db)re
   setTimeout(()=>$('#cfgMsg').textContent='',2500)});
 document.addEventListener('change',async ev=>{const s=ev.target.closest('select[data-st]');if(!s||!db)return;
   const [k,id]=s.dataset.st.split(':');s.disabled=true;
-  try{if(k==='leads')await db.collection('leads').doc(id).set({status:s.value,at:Date.now()});else await db.collection(k).doc(id).update({status:s.value})}
+  try{if(k==='leads')await db.collection('leads').doc(id).set({status:s.value,at:Date.now()});else{await db.collection(k).doc(id).update({status:s.value});afterStatus(k,id,s.value)}}
   catch(e){note('Couldn’t update ('+(e.code||'error')+').')}s.disabled=false});
 document.addEventListener('click',async ev=>{
   const d=ev.target.closest('[data-del]');
   if(d&&db){if(!d.classList.contains('arm')){d.classList.add('arm');d.textContent='Tap to confirm';setTimeout(()=>{d.classList.remove('arm');d.textContent='Delete'},3000);return}
     const [k,id]=d.dataset.del.split(':');try{await db.collection(k).doc(id).delete()}catch(e){note('Couldn’t delete.')}return}
-  const mk=ev.target.closest('[data-mk]');if(mk&&db){const [k,id,v]=mk.dataset.mk.split(':');mk.disabled=true;try{await db.collection(k).doc(id).update({status:v})}catch(e){note('Couldn’t update ('+(e.code||'error')+').');mk.disabled=false}return}
+  const mk=ev.target.closest('[data-mk]');if(mk&&db){const [k,id,v]=mk.dataset.mk.split(':');mk.disabled=true;try{await db.collection(k).doc(id).update({status:v});afterStatus(k,id,v)}catch(e){note('Couldn’t update ('+(e.code||'error')+').');mk.disabled=false}return}
   const tk=ev.target.closest('[data-tick]');if(tk&&db){const x=S.todos.find(t=>t.id===tk.dataset.tick);if(x){tk.disabled=true;try{await db.collection('todos').doc(x.id).update({done:!x.done})}catch(e){note('Couldn’t update that to-do.')}tk.disabled=false}return}
   const cp=ev.target.closest('[data-copy]');if(cp){const d=S.dms.find(x=>x.id===cp.dataset.copy);const sp=cp.querySelector('span');try{await navigator.clipboard.writeText(d?d.message:'');sp.textContent='Copied'}catch(e){sp.textContent='Select the text to copy'}setTimeout(()=>sp.textContent='Copy message',2000);return}
   const sn=ev.target.closest('[data-sent]');if(sn){sn.disabled=true;await doneDm(sn.dataset.sent,'sent');return}
@@ -637,6 +644,26 @@ $('#fabMenu').addEventListener('click',e=>{const b=e.target.closest('[data-quick
   const tab=q==='todo'?'overview':q;const cur=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';quickFrom=cur!==tab?cur:null;if(location.hash!=='#'+tab)location.hash=tab;
   setTimeout(()=>{if(q==='todo'){const tc=$('#todoCard');tc.open=true;const i=$('#todoForm').elements.task;i.scrollIntoView({block:'center',behavior:'smooth'});i.focus({preventScroll:true})}
   else{const d=$('#add-'+q);d.open=true;d.scrollIntoView({block:'start',behavior:'smooth'});const i=d.querySelector('input,select');if(i)i.focus({preventScroll:true})}},80)});
+
+// ---- instant rules (run in the app when you save) ----
+function orderTodoTitle(o){const what=`${o.qty} × ${o.item} to ${o.customer}`;return o.status==='Pending'?`Get paid (${money(total(o))}) and deliver ${what}`:`Deliver ${what}`}
+async function afterAdd(k,id,o){
+  if(k==='orders'&&o.status!=='Delivered'&&o.status!=='Cancelled'){
+    try{await db.collection('todos').add({title:orderTodoTitle(o),due:o.date||'',done:false,created:Date.now(),source:'order:'+id})}catch(e){}}
+}
+async function afterStatus(k,id,v){
+  if(k==='orders'){
+    const linked=S.todos.filter(t=>t.source==='order:'+id&&!t.done);const o=S.orders.find(x=>x.id===id);
+    for(const t of linked){try{if(v==='Delivered'||v==='Cancelled')await db.collection('todos').doc(t.id).update({done:true});else if(o)await db.collection('todos').doc(t.id).update({title:orderTodoTitle(Object.assign({},o,{status:v}))})}catch(e){}}
+  }
+  if(k==='events'&&v==='Done'){const e=S.events.find(x=>x.id===id);if(e&&!e.kind&&!num(e.revenue))openSales(e)}
+}
+let salesFor=null;
+function openSales(e){salesFor=e.id;$('#salesP').textContent=`${e.name} is marked Done. Log what you sold so it counts toward revenue for the pitch.`;$('#salesForm').reset();$('#salesSheet').hidden=false;setTimeout(()=>$('#salesForm').elements.revenue.focus(),50)}
+$('#salesSkip').addEventListener('click',()=>{$('#salesSheet').hidden=true;salesFor=null});
+$('#salesSheet').addEventListener('click',e=>{if(e.target.id==='salesSheet'){$('#salesSheet').hidden=true;salesFor=null}});
+$('#salesForm').addEventListener('submit',async e=>{e.preventDefault();if(!salesFor)return;const b=e.target.querySelector('button[type=submit]');b.disabled=true;
+  try{await db.collection('events').doc(salesFor).update({revenue:num(e.target.elements.revenue.value)});$('#salesSheet').hidden=true;salesFor=null}catch(x){note('Couldn’t save sales ('+(x.code||'error')+').')}b.disabled=false});
 window.addEventListener('hashchange',route);
 ['#ordQ','#expQ'].forEach(q=>$(q).addEventListener('input',()=>render()));
 {const tc=$('#todoCard');try{if(localStorage.getItem('todoOpen')==='0')tc.open=false}catch(e){}tc.addEventListener('toggle',()=>{try{localStorage.setItem('todoOpen',tc.open?'1':'0')}catch(e){}})}
